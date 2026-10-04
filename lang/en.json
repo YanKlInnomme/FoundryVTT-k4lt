@@ -450,6 +450,12 @@
       "SelectRecipients": "Select recipients"
     },
     "creation": {
+      "RemoveArchetypeTitle": "Remove archetype",
+      "ReplaceArchetypeTitle": "Replace archetype",
+      "ReplaceArchetypeInfo": "The old archetype will be removed according to the rules below. You can then use the creator or only link the new archetype. If you cancel that next step, the sheet will remain without an archetype.",
+      "RemoveArchetypeCreator": "Remove this archetype and the items added by the creator and its advancements? Values still matching the creator will be restored. Manual additions will be kept, but edits to creator-generated items will be lost. This action cannot be undone.",
+      "RemoveArchetypeReset": "This archetype has no creation history. Removing it will reset all sheet game data (attributes, advancements, status, background text and notes) and delete its items, including manual additions. Moves, the starting weapon, name and portrait will be kept. This action cannot be undone. Continue?",
+
       "Title": "Character creation and archetype",
       "State": "State of consciousness",
       "Reference": "Rulebook pages",

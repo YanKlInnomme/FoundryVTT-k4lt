@@ -450,6 +450,12 @@
       "SelectRecipients": "Sélectionner les destinataires"
     },
     "creation": {
+      "RemoveArchetypeTitle": "Supprimer l’archétype",
+      "ReplaceArchetypeTitle": "Remplacer l’archétype",
+      "ReplaceArchetypeInfo": "L’ancien archétype sera supprimé selon les règles ci-dessous. Vous pourrez ensuite choisir le créateur ou lier uniquement le nouvel archétype. Si vous annulez cette étape suivante, la fiche restera sans archétype.",
+      "RemoveArchetypeCreator": "Supprimer cet archétype et les éléments ajoutés par le créateur et ses évolutions ? Les valeurs encore identiques à celles du créateur seront restaurées. Les ajouts manuels seront conservés, mais les modifications des éléments issus du créateur seront perdues. Cette action est irréversible.",
+      "RemoveArchetypeReset": "Cet archétype ne dispose pas d’un historique de création. Sa suppression remettra toutes les données de jeu de la fiche à zéro (attributs, évolutions, état, historique, textes et notes) et supprimera ses objets, y compris les ajouts manuels. Les actions, l’arme de départ, le nom et le portrait seront conservés. Cette action est irréversible. Continuer ?",
+
       "Title": "Création et archétype",
       "State": "État de conscience",
       "Reference": "Pages du livre",

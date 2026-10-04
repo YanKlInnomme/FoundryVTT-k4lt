@@ -23,6 +23,12 @@
 .k4lt-background-layout .k4lt-dropzone {
   min-height: 220px;
 }
+.k4lt-background-main > [data-collection="families"] {
+  min-height: 0;
+}
+.k4lt-background-main .k4lt-family {
+  height: auto;
+}
 .k4lt-background-layout .k4lt-dropzone-content {
   display: flex;
   flex-direction: column;

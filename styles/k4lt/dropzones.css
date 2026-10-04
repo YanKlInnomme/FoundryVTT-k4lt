@@ -442,9 +442,6 @@
   border-radius: var(--k4lt-radius);
   transition: .15s;
 }
-.k4lt-family:hover {
-  border-color: var(--k4lt-color-dark-gold);
-}
 .k4lt-family:hover .k4lt-drop-item-actions {
   opacity: 1;
 }

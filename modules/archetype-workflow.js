@@ -81,8 +81,17 @@ async function chooseGroups(groups, actor, extra='', archetypeKey=null){
   const metadata=await rules();
   const key=archetypeKey??actor.items.find(i=>i.type==='archetype')?.system.key;
   const available=await Promise.all(groups.map(async group=>{
-    const list=group.open?await documents(packFor[group.type]):await Promise.all(group.options.map(resolve));
-    return list.filter(i=>!metadata[i.uuid]?.onlyArchetype||metadata[i.uuid].onlyArchetype===key).sort((a,b)=>a.name.localeCompare(b.name));
+    const list=group.open?await documents(packFor[group.type]):await Promise.all(group.options.map(uuid=>{
+      const existing=actor.items.find(item=>item.type===group.type&&sourceOf(item)===uuid);
+      return existing?{uuid,name:existing.name,system:existing.system}:resolve(uuid);
+    }));
+    // A required trait already on the actor may come from a campaign rather than the system catalogue.
+    const existing=actor.items.filter(item=>item.type===group.type&&group.required.includes(sourceOf(item)));
+    for(const item of existing){
+      const uuid=sourceOf(item);
+      if(!list.some(candidate=>candidate.uuid===uuid))list.push({uuid,name:item.name,system:item.system});
+    }
+    return list.filter(i=>owned.has(i.uuid)&&group.required.includes(i.uuid)||!metadata[i.uuid]?.onlyArchetype||metadata[i.uuid].onlyArchetype===key).sort((a,b)=>a.name.localeCompare(b.name));
   }));
   const filterTypes=new Set(['advantage','disadvantage','limitation','ability']);
   let content=groups.map((group,i)=>{
@@ -94,7 +103,7 @@ async function chooseGroups(groups, actor, extra='', archetypeKey=null){
     const toolbar=filter?`<div class="k4lt-choice-toolbar"><p>${hint}</p>${filter}</div>`:`<p>${hint}</p>`;
     return `<fieldset data-choice-group="${i}" data-min="${group.min}" data-max="${group.max}"><legend>${esc(game.i18n.localize(`TYPES.Item.${group.type}`))} (<span data-selection-count>${group.required.length}/${group.max||`${group.min}+`}</span>)</legend>${toolbar}<div class="k4lt-creation-choices">${available[i].map(item=>{
     const required=group.required.includes(item.uuid);
-    return `<label class="k4lt-creation-choice" data-item-uuid="${esc(item.uuid)}" data-item-attribute="${esc(String(item.system.attributemod??'').trim()||'none')}" title="${esc(t('RightClickDetails'))}"><input type="checkbox" name="g${i}" value="${esc(item.uuid)}" ${required?'checked data-required="true"':''}> <span>${esc(item.name)}${required?' ('+esc(t('Required'))+')':''}${owned.has(item.uuid)?' ✓':''}</span></label>`;
+    return `<label class="k4lt-creation-choice" data-item-uuid="${esc(item.uuid)}" data-item-attribute="${esc(String(item.system.attributemod??'').trim()||'none')}" title="${esc(t('RightClickDetails'))}"><input type="checkbox" name="g${i}" value="${esc(item.uuid)}" ${required?'checked data-required="true"':''} ${group.locked?'disabled data-locked="true"':''}>${group.locked&&required?'<input type="hidden" name="g'+i+'" value="'+esc(item.uuid)+'">':''} <span>${esc(item.name)}${required?' ('+esc(t('Required'))+')':''}${owned.has(item.uuid)?' ✓':''}</span></label>`;
   }).join('')}</div></fieldset>`;}).join('')+extra;
   const activate=(event,dialog)=>{
     const root=dialog.element;
@@ -107,7 +116,7 @@ async function chooseGroups(groups, actor, extra='', archetypeKey=null){
         fieldset.querySelector('[data-selection-count]').textContent=state.label;
         for(const box of boxes){
           const blocked=state.limitReached&&!box.checked;
-          box.disabled=blocked;
+          box.disabled=box.dataset.locked==='true'||blocked;
           box.closest('.k4lt-creation-choice')?.classList.toggle('disabled',blocked);
         }
         valid&&=state.valid;
@@ -267,6 +276,29 @@ const snapshotItem = item => {
   return raw;
 };
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Foundry expands dotted keys inside flag data when saving an actor update.
+// Read both older expanded records and records retaining their original paths.
+export function operationHistory(actor){
+  return clone(actor.getFlag('k4lt','archetypeHistory')??[]).map(op=>{
+    const normalize=record=>{
+      if(op.paths)return Object.fromEntries(op.paths.map(path=>[path,
+        Object.hasOwn(record,path)?record[path]:foundry.utils.getProperty(record,path)]));
+      const result={};
+      const visit=(value,path)=>{
+        if(value&&typeof value==='object'&&!Array.isArray(value)&&
+          !['system.appearance','system.archetypeContext'].includes(path)){
+          for(const [key,entry] of Object.entries(value))visit(entry,path?`${path}.${key}`:key);
+        }else result[path]=value;
+      };
+      for(const [path,value] of Object.entries(record??{})){
+        if(path.includes('.'))result[path]=value;
+        else visit(value,path);
+      }
+      return result;
+    };
+    return {...op,before:normalize(op.before),after:normalize(op.after)};
+  });
+}
 export function archetypeRelationship(role, document, archetype=null, kind='ally'){
   if(document?.documentName!=='Actor')return null;
   const archetypeName=archetype?.name??'';
@@ -317,8 +349,8 @@ export async function applyOperation(actor,{items=[],remove=[],updates={},advanc
   updates=Object.fromEntries(Object.entries(updates).filter(([path,value])=>!equal(foundry.utils.getProperty(actor,path),value)));
   const before=Object.fromEntries(Object.keys(updates).map(path=>[path,clone(foundry.utils.getProperty(actor,path)??null)]));
   const removed=remove.map(snapshotItem);
-  const history=clone(actor.getFlag('k4lt','archetypeHistory')??[]);
-  const operation={id:foundry.utils.randomID(),advancement,before,after:clone(updates),removed,created:[]};
+  const history=operationHistory(actor);
+  const operation={id:foundry.utils.randomID(),advancement,paths:Object.keys(updates),before,after:clone(updates),removed,created:[]};
   let created=[];
   try{
     created=await actor.createEmbeddedDocuments('Item',items.map(item=>({...item,flags:{...item.flags,k4lt:{...item.flags?.k4lt,operation:operation.id,initial:!advancement}}})));
@@ -333,6 +365,63 @@ export async function applyOperation(actor,{items=[],remove=[],updates={},advanc
     throw error;
   }
 }
+export async function removeArchetype(actor, item){
+  if(!actor.isOwner||busy.has(actor.uuid))return false;
+  busy.add(actor.uuid);
+  try{return await performArchetypeRemoval(actor,item);}
+  finally{busy.delete(actor.uuid);}
+}
+async function performArchetypeRemoval(actor,item,replacement=null){
+  try{
+    const initialFingerprint=fingerprint(actor);
+    const history=operationHistory(actor);
+    const tracked=history.some(op=>!op.advancement&&op.after['system.creationMode']==='archetype');
+    const confirmed=await foundry.applications.api.DialogV2.confirm({
+      window:{title:t(replacement?'ReplaceArchetypeTitle':'RemoveArchetypeTitle')},
+      content:`<p>${esc(item.name)}${replacement?` → ${esc(replacement.name)}`:''}</p>${replacement?`<p>${esc(t('ReplaceArchetypeInfo'))}</p>`:''}<p>${esc(t(tracked?'RemoveArchetypeCreator':'RemoveArchetypeReset'))}</p>`,
+      rejectClose:false,
+    });
+    if(!confirmed)return false;
+    if(fingerprint(actor)!==initialFingerprint)throw Error(t('Stale'));
+    const originalItems=actor.items.map(snapshotItem);
+    const originalSystem=clone(actor.toObject().system);
+    const originalFlags=clone(actor.toObject().flags?.k4lt??{});
+    const virtual=new Map(originalItems.map(raw=>[raw._id,raw]));
+    let updates={};
+    if(tracked){
+      for(const op of [...history].reverse()){
+        for(const raw of op.created)virtual.delete(raw._id);
+        for(const raw of op.removed)if(!virtual.has(raw._id))virtual.set(raw._id,raw);
+        for(const [path,value] of Object.entries(op.after)){
+          const current=path in updates?updates[path]:foundry.utils.getProperty(actor,path);
+          if(equal(current,value))updates[path]=clone(op.before[path]);
+        }
+      }
+      for(const raw of virtual.values())if(raw.type==='archetype'||raw.flags?.k4lt?.archetypeRelation)virtual.delete(raw._id);
+    }else{
+      const defaults=new actor.system.constructor({}, {parent:actor}).toObject();
+      updates=Object.fromEntries(Object.entries(defaults).map(([key,value])=>['system.'+key,value]));
+      for(const raw of virtual.values())if(raw.type!=='move'&&!raw.flags?.k4lt?.startingWeapon)virtual.delete(raw._id);
+    }
+    Object.assign(updates,{'system.creationMode':'legacy','system.freeAdvantages':[],
+      'system.archetypeContext':{},'flags.k4lt.archetypeHistory':[], 'flags.k4lt.initialAdvantages':[]});
+    const removed=originalItems.filter(raw=>!virtual.has(raw._id));
+    const restored=[...virtual.values()].filter(raw=>!actor.items.get(raw._id));
+    try{
+      if(removed.length)await actor.deleteEmbeddedDocuments('Item',removed.map(raw=>raw._id));
+      if(restored.length)await actor.createEmbeddedDocuments('Item',restored,{keepId:true});
+      await actor.update(updates,{recursive:false});
+    }catch(error){
+      const extra=actor.items.filter(i=>!originalItems.some(raw=>raw._id===i.id));
+      if(extra.length)await actor.deleteEmbeddedDocuments('Item',extra.map(i=>i.id));
+      const missing=originalItems.filter(raw=>!actor.items.get(raw._id));
+      if(missing.length)await actor.createEmbeddedDocuments('Item',missing,{keepId:true});
+      await actor.update({system:originalSystem,'flags.k4lt':originalFlags},{recursive:false});
+      throw error;
+    }
+    return true;
+  }catch(error){console.error('K4LT remove archetype',error);ui.notifications.error(error.message);return false;}
+}
 export async function refundArchetypeOperations(actor, advancement=null, all=false){
   if(busy.has(actor.uuid))return false;
   busy.add(actor.uuid);
@@ -342,7 +431,7 @@ export async function refundArchetypeOperations(actor, advancement=null, all=fal
 }
 async function undoOperations(actor, advancement=null, all=false){
   if(!game.user.isGM)return false;
-  const history=clone(actor.getFlag('k4lt','archetypeHistory')??[]);
+  const history=operationHistory(actor);
   const targets=history.filter(op=>op.advancement && (all||op.advancement===advancement));
   if(!targets.length)return true;
   const undo=all?targets.reverse():[targets.at(-1)];
@@ -436,14 +525,21 @@ export async function backgroundForm(definition,actor){
   if(definition?.relations?.length)content+=`<details class="k4lt-suggested-relations"><summary>${esc(t('Relations'))}</summary><p>${esc(t('RelationsHint'))}</p><ul>${definition.relations.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`;
   return content;
 }
-export async function setupArchetype(actor,item=null,advancement=null){
+export async function setupArchetype(actor,item=null,advancement=null,{creationDefinition=null}={}){
   if(!actor.isOwner||busy.has(actor.uuid))return;
   busy.add(actor.uuid);
   try{
-    const initialFingerprint=fingerprint(actor);
+    let initialFingerprint=fingerprint(actor);
     if(advancement&&!advancementEligible(actor,advancement))throw Error(t('NoPoints'));
-    const definition=item?.system, state=definition?.state??'aware';
-    const existing=actor.items.filter(i=>i.type==='archetype');
+    const definition=advancement?item?.system:(creationDefinition??item?.system), state=definition?.state??'aware';
+    let existing=actor.items.filter(i=>i.type==='archetype');
+    // Completing creation with the character's own archetype is not a replacement.
+    const ownedArchetype=existing.includes(item);
+    if(!advancement&&item&&existing.length&&!ownedArchetype){
+      if(!await performArchetypeRemoval(actor,existing[0],item))return;
+      initialFingerprint=fingerprint(actor);
+      existing=actor.items.filter(i=>i.type==='archetype');
+    }
     const remove=[...existing];
     if(advancement&&!game.user.isGM)throw Error(t('GMTransition'));
     if(advancement==='advancementEnlightened24'){
@@ -460,7 +556,7 @@ export async function setupArchetype(actor,item=null,advancement=null){
         if(item){
           if(fingerprint(actor)!==initialFingerprint)throw Error(t('Stale'));
           const updates={'system.consciousness':state};
-          if(item.system.key&&actor.items.some(i=>i.type==='archetype'&&i.system.key===item.system.key)){
+          if(ownedArchetype||(item.system.key&&actor.items.some(i=>i.type==='archetype'&&i.system.key===item.system.key))){
             if(actor.system.consciousness!==state)await applyOperation(actor,{updates});
             return;
           }
@@ -486,6 +582,14 @@ export async function setupArchetype(actor,item=null,advancement=null){
       if(state==='enlightened')groups.forEach(g=>{if(g.type==='limitation')g.min=g.max=1;});
       const owned=new Set(actor.items.map(sourceOf));
       groups.forEach(g=>{g.options=g.options.filter(uuid=>!owned.has(uuid));g.required=g.required.filter(uuid=>!owned.has(uuid));});
+    }
+    if(!advancement&&ownedArchetype){
+      // Complete a prepared character: its existing traits count towards creation choices.
+      for(const group of groups){
+        const existing=actor.items.filter(item=>item.type===group.type).map(sourceOf);
+        group.required=[...new Set([...group.required,...existing])];
+        if(!group.open)group.options=[...new Set([...group.options,...existing])];
+      }
     }
     const extra=(!advancement?attributeForm(state,actor):`<p>${esc(t('Preserve'))}</p>`)+await backgroundForm(definition,actor);
     const selected=await chooseGroups(groups,actor,extra,definition?.key);if(!selected)return;

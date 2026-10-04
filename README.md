@@ -110,6 +110,12 @@ Cette adaptation numérique est un contenu non officiel de KULT: Divinity Lost, 
  * Astarte Horns (https://github.com/astarte-horns) - Versions 1.3 à 1.5
  * Roberto Lorite (https://www.comunidadumbria.com/) - Traduction brésilienne
 
+## Version 6.2.1.0
+ * Ajout de la suppression et du remplacement d'archétype depuis la fiche PJ, avec confirmation des éléments effacés avant application
+ * Suppression d'archétype pour les PJ créés avec l'aide à la création : retrait des choix initiaux et des évolutions associées, avec conservation des ajouts manuels. Les modifications des éléments issus du créateur sont perdues
+ * Suppression d'archétype pour les PJ créés sans l'aide à la création : remise à zéro de la fiche, y compris les notes et les ajouts manuels, avec conservation du nom, du portrait, des actions et de l'arme de départ
+ * Correction de la restauration des anciennes valeurs du personnage lors de l'annulation des progressions ou de la suppression de l'archétype
+
 ## Version 6.2.0.0
  * Ajout de la création guidée de personnage, avec ou sans archétype : choix des traits, répartition des caractéristiques, suggestions de métier et d’apparence, saisie personnalisée et aperçu avant application
  * Ajout des compendiums Archétypes (25 entrées), Métiers (231 entrées) et Apparence (555 entrées), ainsi que des compendiums Armures et Équipement spécial
@@ -424,6 +430,12 @@ This digital adaptation is unofficial content from KULT: Divinity Lost, authoriz
  * Tom LaPorta (https://gitlab.com/fattom23) - Versions 0.7 to 1.2
  * Astarte Horns (https://github.com/astarte-horns) - Versions 1.3 to 1.5
  * Roberto Lorite (https://www.comunidadumbria.com/) - Brazilian translation
+
+## Version 6.2.1.0
+ * Added archetype removal and replacement from the PC sheet, with confirmation of the elements erased before application
+ * Archetype removal for PCs built with guided creation: removal of initial choices and related advancements, with preservation of manually added items. Edits to creator-generated items are lost
+ * Archetype removal for PCs built without guided creation: sheet reset, including notes and manual additions, with preservation of the name, portrait, moves and starting weapon
+ * Fixed restoration of the character's previous values when undoing advancements or removing an archetype
 
 ## Version 6.2.0.0
   * Added guided character creation, with or without archetype: trait selection, attribute distribution, occupation and appearance suggestions, custom input and preview before application

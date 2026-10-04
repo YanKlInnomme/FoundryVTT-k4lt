@@ -1,7 +1,7 @@
 // pc-sheet.js
 import { isAttributeAdvancement, canIncreaseAttribute, buyAttributeAdvancement, refundAttributeAdvancement, refundAllAttributes } from '../modules/attribute-advancement.js';
 import { toggleExperience } from '../modules/experience-approval.js';
-import { consciousness, isPastConsciousness, setupArchetype, buyArchetypeAdvancement, traitAdvancements, refundArchetypeOperations, configureFreePool, sourceOf, BROKEN_DISADVANTAGE_SOURCE, stabilityMinimum, syncArchetypeRelationships } from '../modules/archetype-workflow.js';
+import { removeArchetype, consciousness, isPastConsciousness, setupArchetype, buyArchetypeAdvancement, traitAdvancements, refundArchetypeOperations, configureFreePool, sourceOf, BROKEN_DISADVANTAGE_SOURCE, stabilityMinimum, syncArchetypeRelationships } from '../modules/archetype-workflow.js';
 const { sheets } = foundry.applications;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 import k4ltItemViewer from "../applications/item-viewer.js";
@@ -427,6 +427,7 @@ export default class k4ltPCSheet extends HandlebarsApplicationMixin(sheets.Actor
     event.preventDefault();
     const item = this.#getItemFromEvent(event);
     if (!item) return;
+    if (item.type === "archetype") return removeArchetype(this.actor, item);
     await item.delete();
   }
   async #onItemCreate(event) {
